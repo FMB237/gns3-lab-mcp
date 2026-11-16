@@ -2,7 +2,7 @@
 
 from gns3fy import Gns3Connector
 
-from .models import ProjectInfo, TemplateInfo
+from .models import NodeInfo, ProjectInfo, TemplateInfo
 
 
 class Gns3Error(Exception):
@@ -66,6 +66,66 @@ class Gns3Client:
             )
             for template in templates
         ]
+
+    def list_nodes(self, project_id: str) -> list[NodeInfo]:
+        """Return every node in a project."""
+        nodes = self._call(self._connector.get_nodes, project_id=project_id)
+        return [
+            NodeInfo(
+                node_id=node["node_id"],
+                name=node["name"],
+                status=node["status"],
+                node_type=node["node_type"],
+            )
+            for node in nodes
+        ]
+
+    def add_node(
+        self,
+        project_id: str,
+        template_id: str,
+        name: str,
+        x: int = 0,
+        y: int = 0,
+    ) -> NodeInfo:
+        """Create a node from a template and return it."""
+        # The connector has no named create-node helper; gns3fy's Node.create()
+        # POSTs to this template endpoint. The GNS3 API accepts name/x/y on that
+        # request, so one call creates and positions the node.
+        response = self._call(
+            self._connector.http_call,
+            "post",
+            f"{self._connector.base_url}/projects/{project_id}"
+            f"/templates/{template_id}",
+            json_data={"name": name, "x": x, "y": y},
+        )
+        node = response.json()
+        return NodeInfo(
+            node_id=node["node_id"],
+            name=node["name"],
+            status=node["status"],
+            node_type=node["node_type"],
+        )
+
+    def start_node(self, project_id: str, node_id: str) -> None:
+        """Start a node."""
+        # As with add_node, the connector has no named start helper; this is the
+        # request gns3fy's Node.start() makes.
+        self._call(
+            self._connector.http_call,
+            "post",
+            f"{self._connector.base_url}/projects/{project_id}"
+            f"/nodes/{node_id}/start",
+        )
+
+    def stop_node(self, project_id: str, node_id: str) -> None:
+        """Stop a node."""
+        self._call(
+            self._connector.http_call,
+            "post",
+            f"{self._connector.base_url}/projects/{project_id}"
+            f"/nodes/{node_id}/stop",
+        )
 
     def _call(self, operation, *args, **kwargs):
         """Run a gns3fy operation, turning transport failures into Gns3Error."""

@@ -29,6 +29,9 @@ class FakeConnector:
     def get_templates(self):
         return self.get("templates")
 
+    def get_nodes(self, project_id):
+        return self.get("nodes", project_id=project_id)
+
     def create_project(self, **kwargs):
         return self.get("create_project", **kwargs)
 

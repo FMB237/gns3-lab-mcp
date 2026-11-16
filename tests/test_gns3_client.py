@@ -92,6 +92,80 @@ def test_list_templates(client, connector):
     connector.get.assert_called_once_with("templates")
 
 
+def test_list_nodes(client, connector):
+    connector.get.return_value = [
+        {
+            "node_id": "n1",
+            "name": "R1",
+            "status": "started",
+            "node_type": "dynamips",
+        },
+        {
+            "node_id": "n2",
+            "name": "SW1",
+            "status": "stopped",
+            "node_type": "ethernet_switch",
+        },
+    ]
+
+    nodes = client.list_nodes("p1")
+
+    assert nodes == [
+        gc.NodeInfo(
+            node_id="n1", name="R1", status="started", node_type="dynamips"
+        ),
+        gc.NodeInfo(
+            node_id="n2",
+            name="SW1",
+            status="stopped",
+            node_type="ethernet_switch",
+        ),
+    ]
+    connector.get.assert_called_once_with("nodes", project_id="p1")
+
+
+def test_add_node(client, connector):
+    response = MagicMock()
+    response.json.return_value = {
+        "node_id": "n3",
+        "name": "R2",
+        "status": "stopped",
+        "node_type": "qemu",
+    }
+    connector.http_call.return_value = response
+
+    node = client.add_node("p1", "t1", "R2", x=120, y=240)
+
+    assert node == gc.NodeInfo(
+        node_id="n3", name="R2", status="stopped", node_type="qemu"
+    )
+    connector.http_call.assert_called_once_with(
+        "post",
+        "http://localhost:3080/v2/projects/p1/templates/t1",
+        json_data={"name": "R2", "x": 120, "y": 240},
+    )
+
+
+def test_start_node(client, connector):
+    connector.http_call.return_value = MagicMock()
+
+    assert client.start_node("p1", "n1") is None
+
+    connector.http_call.assert_called_once_with(
+        "post", "http://localhost:3080/v2/projects/p1/nodes/n1/start"
+    )
+
+
+def test_stop_node(client, connector):
+    connector.http_call.return_value = MagicMock()
+
+    assert client.stop_node("p1", "n1") is None
+
+    connector.http_call.assert_called_once_with(
+        "post", "http://localhost:3080/v2/projects/p1/nodes/n1/stop"
+    )
+
+
 def test_unreachable_server(client, connector):
     connector.get.side_effect = ConnectionError("refused")
     with pytest.raises(gc.Gns3Error, match="localhost:3080"):
