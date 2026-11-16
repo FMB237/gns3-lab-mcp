@@ -2,7 +2,7 @@
 
 from gns3fy import Gns3Connector
 
-from .models import ProjectInfo
+from .models import ProjectInfo, TemplateInfo
 
 
 class Gns3Error(Exception):
@@ -32,10 +32,45 @@ class Gns3Client:
             for project in projects
         ]
 
-    def _call(self, operation):
+    def create_project(self, name: str) -> ProjectInfo:
+        """Create a project on the GNS3 server and return it."""
+        project = self._call(self._connector.create_project, name=name)
+        return ProjectInfo(
+            project_id=project["project_id"],
+            name=project["name"],
+            status=project["status"],
+        )
+
+    def open_project(self, project_id: str) -> None:
+        """Open a project, doing nothing when it is already open."""
+        project = self._call(self._connector.get_project, project_id=project_id)
+        if project["status"] == "opened":
+            return
+        # gns3fy 0.5.2 has no connector-level open helper; its Project.open()
+        # issues this same request. The connector's base_url already ends in
+        # "/v2", so build the URL from it rather than the raw client URL.
+        self._call(
+            self._connector.http_call,
+            "post",
+            f"{self._connector.base_url}/projects/{project_id}/open",
+        )
+
+    def list_templates(self) -> list[TemplateInfo]:
+        """Return every node template defined on the GNS3 server."""
+        templates = self._call(self._connector.get_templates)
+        return [
+            TemplateInfo(
+                template_id=template["template_id"],
+                name=template["name"],
+                category=template["category"],
+            )
+            for template in templates
+        ]
+
+    def _call(self, operation, *args, **kwargs):
         """Run a gns3fy operation, turning transport failures into Gns3Error."""
         try:
-            return operation()
+            return operation(*args, **kwargs)
         except Gns3Error:
             raise
         except Exception as exc:  # requests errors, timeouts, refused sockets, ...

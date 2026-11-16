@@ -26,6 +26,72 @@ def test_list_projects(client, connector):
     connector.get.assert_called_once_with("projects")
 
 
+def test_create_project(client, connector):
+    connector.get.return_value = {
+        "project_id": "p9",
+        "name": "nat-lab",
+        "status": "opened",
+    }
+
+    project = client.create_project("nat-lab")
+
+    assert project == gc.ProjectInfo(
+        project_id="p9", name="nat-lab", status="opened"
+    )
+    connector.get.assert_called_once_with("create_project", name="nat-lab")
+
+
+def test_open_project_opens(client, connector):
+    project = {"project_id": "p1", "name": "nat-lab", "status": "closed"}
+    connector.get.side_effect = lambda key, **kw: dict(project)
+    statuses_when_opened = []
+
+    def open_project(method, url):
+        statuses_when_opened.append(project["status"])
+        project["status"] = "opened"
+        return MagicMock()
+
+    connector.http_call.side_effect = open_project
+
+    assert client.open_project("p1") is None
+
+    connector.get.assert_called_once_with("project", project_id="p1")
+    connector.http_call.assert_called_once_with(
+        "post", "http://localhost:3080/v2/projects/p1/open"
+    )
+    assert statuses_when_opened == ["closed"]
+
+
+def test_open_project_idempotent(client, connector):
+    connector.get.return_value = {
+        "project_id": "p1",
+        "name": "nat-lab",
+        "status": "opened",
+    }
+
+    assert client.open_project("p1") is None
+
+    connector.get.assert_called_once_with("project", project_id="p1")
+    connector.http_call.assert_not_called()
+
+
+def test_list_templates(client, connector):
+    connector.get.return_value = [
+        {"template_id": "t1", "name": "Alpine", "category": "guest"},
+        {"template_id": "t2", "name": "Ethernet switch", "category": "switch"},
+    ]
+
+    templates = client.list_templates()
+
+    assert templates == [
+        gc.TemplateInfo(template_id="t1", name="Alpine", category="guest"),
+        gc.TemplateInfo(
+            template_id="t2", name="Ethernet switch", category="switch"
+        ),
+    ]
+    connector.get.assert_called_once_with("templates")
+
+
 def test_unreachable_server(client, connector):
     connector.get.side_effect = ConnectionError("refused")
     with pytest.raises(gc.Gns3Error, match="localhost:3080"):

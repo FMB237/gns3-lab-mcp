@@ -13,6 +13,7 @@ class FakeConnector:
     def __init__(self, base_url=None, **kw):
         self.base_url = base_url
         self.get = MagicMock()
+        self.http_call = MagicMock()
 
     # gns3fy offers named helpers rather than a generic .get(); delegate so tests
     # can keep driving behaviour through the single .get mock.
@@ -22,6 +23,15 @@ class FakeConnector:
     def get_projects(self):
         return self.get("projects")
 
+    def get_project(self, name=None, project_id=None):
+        return self.get("project", project_id=project_id)
+
+    def get_templates(self):
+        return self.get("templates")
+
+    def create_project(self, **kwargs):
+        return self.get("create_project", **kwargs)
+
 
 @pytest.fixture
 def connector():
@@ -30,5 +40,7 @@ def connector():
 
 @pytest.fixture
 def client(monkeypatch, connector):
+    # gns3fy normalises the connector URL to include the API version.
+    connector.base_url = "http://localhost:3080/v2"
     monkeypatch.setattr(gc, "Gns3Connector", MagicMock(return_value=connector))
     return gc.Gns3Client("http://localhost:3080")
