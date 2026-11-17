@@ -32,6 +32,9 @@ class FakeConnector:
     def get_nodes(self, project_id):
         return self.get("nodes", project_id=project_id)
 
+    def get_links(self, project_id):
+        return self.get("links", project_id=project_id)
+
     def create_project(self, **kwargs):
         return self.get("create_project", **kwargs)
 

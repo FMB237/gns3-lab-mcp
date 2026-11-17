@@ -166,6 +166,50 @@ def test_stop_node(client, connector):
     )
 
 
+def test_add_link(client, connector):
+    response = MagicMock()
+    response.json.return_value = {
+        "link_id": "l1",
+        "nodes": [
+            {"node_id": "n1", "adapter_number": 0, "port_number": 3},
+            {"node_id": "n2", "adapter_number": 1, "port_number": 4},
+        ],
+    }
+    connector.http_call.return_value = response
+
+    link = client.add_link("p1", "n1", 0, 3, "n2", 1, 4)
+
+    assert link == gc.LinkInfo(link_id="l1", node_ids=["n1", "n2"])
+    connector.http_call.assert_called_once_with(
+        "post",
+        "http://localhost:3080/v2/projects/p1/links",
+        json_data={
+            "nodes": [
+                {"node_id": "n1", "adapter_number": 0, "port_number": 3},
+                {"node_id": "n2", "adapter_number": 1, "port_number": 4},
+            ]
+        },
+    )
+
+
+def test_list_links(client, connector):
+    connector.get.return_value = [
+        {
+            "link_id": "l1",
+            "nodes": [
+                {"node_id": "n1", "adapter_number": 0, "port_number": 0},
+                {"node_id": "n2", "adapter_number": 0, "port_number": 1},
+            ],
+        }
+    ]
+
+    links = client.list_links("p1")
+
+    assert links == [gc.LinkInfo(link_id="l1", node_ids=["n1", "n2"])]
+    assert links[0].node_ids == ["n1", "n2"]
+    connector.get.assert_called_once_with("links", project_id="p1")
+
+
 def test_unreachable_server(client, connector):
     connector.get.side_effect = ConnectionError("refused")
     with pytest.raises(gc.Gns3Error, match="localhost:3080"):

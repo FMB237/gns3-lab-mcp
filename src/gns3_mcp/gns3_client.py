@@ -2,7 +2,7 @@
 
 from gns3fy import Gns3Connector
 
-from .models import NodeInfo, ProjectInfo, TemplateInfo
+from .models import LinkInfo, NodeInfo, ProjectInfo, TemplateInfo
 
 
 class Gns3Error(Exception):
@@ -126,6 +126,57 @@ class Gns3Client:
             f"{self._connector.base_url}/projects/{project_id}"
             f"/nodes/{node_id}/stop",
         )
+
+    def add_link(
+        self,
+        project_id: str,
+        node_a_id: str,
+        adapter_a: int,
+        port_a: int,
+        node_b_id: str,
+        adapter_b: int,
+        port_b: int,
+    ) -> LinkInfo:
+        """Connect two node ports with a link and return it."""
+        # The connector has no named create-link helper; gns3fy's Link.create()
+        # POSTs this endpoint with a "nodes" list of endpoints, each carrying
+        # its node id plus adapter and port numbers. link_type is left to the
+        # server default (ethernet).
+        response = self._call(
+            self._connector.http_call,
+            "post",
+            f"{self._connector.base_url}/projects/{project_id}/links",
+            json_data={
+                "nodes": [
+                    {
+                        "node_id": node_a_id,
+                        "adapter_number": adapter_a,
+                        "port_number": port_a,
+                    },
+                    {
+                        "node_id": node_b_id,
+                        "adapter_number": adapter_b,
+                        "port_number": port_b,
+                    },
+                ]
+            },
+        )
+        link = response.json()
+        return LinkInfo(
+            link_id=link["link_id"],
+            node_ids=[node["node_id"] for node in link["nodes"]],
+        )
+
+    def list_links(self, project_id: str) -> list[LinkInfo]:
+        """Return every link in a project."""
+        links = self._call(self._connector.get_links, project_id=project_id)
+        return [
+            LinkInfo(
+                link_id=link["link_id"],
+                node_ids=[node["node_id"] for node in link["nodes"]],
+            )
+            for link in links
+        ]
 
     def _call(self, operation, *args, **kwargs):
         """Run a gns3fy operation, turning transport failures into Gns3Error."""
