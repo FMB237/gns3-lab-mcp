@@ -9,6 +9,9 @@ from .models import LinkInfo, NodeInfo, ProjectInfo, TemplateInfo
 
 DEFAULT_BASE_URL = "http://localhost:3080"
 
+# Every request is bounded: a mistyped GNS3_BASE_URL must not hang a tool call.
+REQUEST_TIMEOUT = 30
+
 # gns3fy prefixes server-side HTTP errors with the status code ("409: message").
 _HTTP_STATUS_PREFIX = re.compile(r"^\d{3}:\s*")
 
@@ -39,12 +42,40 @@ def _http_error_detail(exc: requests.HTTPError) -> str:
     return _HTTP_STATUS_PREFIX.sub("", message)
 
 
+def _normalize_base_url(base_url: str) -> str:
+    """Drop a trailing slash or /v2; Gns3Connector appends the version itself."""
+    url = base_url.strip().rstrip("/")
+    if url.endswith("/v2"):
+        url = url[: -len("/v2")].rstrip("/")
+    return url
+
+
+class _TimeoutSession(requests.Session):
+    """A requests session that gives every call a default timeout."""
+
+    def request(self, *args, **kwargs):
+        kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+        return super().request(*args, **kwargs)
+
+
+def _install_timeout(connector) -> None:
+    """Make the connector's session bound every request it sends."""
+    session = getattr(connector, "session", None)
+    if not isinstance(session, requests.Session) or isinstance(
+        session, _TimeoutSession
+    ):
+        return
+    # Reassigning the class keeps the headers, auth and adapters gns3fy set up.
+    session.__class__ = _TimeoutSession
+
+
 class Gns3Client:
     """Client for a GNS3 controller's REST API."""
 
-    def __init__(self, base_url: str = "http://localhost:3080"):
-        self.base_url = base_url
-        self._connector = Gns3Connector(base_url)
+    def __init__(self, base_url: str = DEFAULT_BASE_URL):
+        self.base_url = _normalize_base_url(base_url)
+        self._connector = Gns3Connector(self.base_url)
+        _install_timeout(self._connector)
 
     def version(self) -> dict:
         """Return the GNS3 server's version information."""

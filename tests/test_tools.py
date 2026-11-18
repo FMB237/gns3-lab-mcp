@@ -79,6 +79,19 @@ async def test_gns3_version_http_error_detail(mcp_client, connector):
 
 
 @pytest.mark.asyncio
+async def test_gns3_version_timeout(mcp_client, connector):
+    # A bad GNS3_BASE_URL must fail fast and say what happened, not hang.
+    connector.get.side_effect = requests.Timeout("read timed out")
+
+    async with mcp_client as session:
+        result = await session.call_tool("gns3_version", {})
+
+    assert result.content[0].text == (
+        "Error: timed out contacting GNS3 server at http://localhost:3080"
+    )
+
+
+@pytest.mark.asyncio
 async def test_start_node_surfaces_gns3_error(mcp_client, connector):
     connector.http_call.side_effect = gc.Gns3Error(
         "409: cannot start, IOS image missing"

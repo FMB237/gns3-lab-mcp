@@ -260,3 +260,63 @@ def test_connector_initialised_with_base_url(monkeypatch, connector):
     gc.Gns3Client("http://192.0.2.10:3080")
 
     fake_connector.assert_called_once_with("http://192.0.2.10:3080")
+
+
+def test_base_url_version_suffix_is_normalised(monkeypatch, connector):
+    # Gns3Connector appends /v2 itself, so a /v2 in GNS3_BASE_URL would double it.
+    fake_connector = MagicMock(return_value=connector)
+    monkeypatch.setattr(gc, "Gns3Connector", fake_connector)
+
+    client = gc.Gns3Client("http://192.0.2.10:3080/v2/")
+
+    fake_connector.assert_called_once_with("http://192.0.2.10:3080")
+    assert client.base_url == "http://192.0.2.10:3080"
+
+
+def test_request_timeout_is_installed(monkeypatch, connector):
+    connector.session = requests.Session()
+    connector.session.headers["Accept"] = "application/json"
+    connector.session.auth = ("user", "pass")
+    monkeypatch.setattr(gc, "Gns3Connector", MagicMock(return_value=connector))
+
+    gc.Gns3Client("http://localhost:3080")
+
+    session = connector.session
+    assert isinstance(session, gc._TimeoutSession)
+    # gns3fy's headers and auth must survive the upgrade.
+    assert session.headers["Accept"] == "application/json"
+    assert session.auth == ("user", "pass")
+
+    seen = _capture_send_kwargs(session)
+    session.request("get", "http://localhost:3080/v2/version")
+    assert seen["timeout"] == gc.REQUEST_TIMEOUT
+
+    session.request("get", "http://localhost:3080/v2/version", timeout=1)
+    assert seen["timeout"] == 1
+
+
+def test_timeout_is_translated(client, connector):
+    connector.get.side_effect = requests.Timeout("read timed out")
+
+    with pytest.raises(gc.Gns3TimeoutError) as excinfo:
+        client.version()
+
+    assert str(excinfo.value) == (
+        "timed out contacting GNS3 server at http://localhost:3080"
+    )
+
+
+def _capture_send_kwargs(session):
+    """Stub a session's transport and record the kwargs requests passes it."""
+    seen = {}
+
+    def send(request, **kwargs):
+        seen.update(kwargs)
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b"{}"
+        response.request = request
+        return response
+
+    session.send = send
+    return seen
