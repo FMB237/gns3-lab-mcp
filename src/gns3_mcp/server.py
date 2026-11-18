@@ -10,6 +10,7 @@ except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP
 
 from .gns3_client import Gns3Client, Gns3Error
+from .topology import render_mermaid
 
 BASE_URL = "http://localhost:3080"
 
@@ -204,6 +205,20 @@ def list_links(project_id: str) -> str:
     """List every link in a GNS3 project."""
     try:
         return _json(_get_client().list_links(project_id))
+    except Gns3Error as exc:
+        return f"Error: {exc}"
+    except _MALFORMED_RESPONSE_ERRORS as exc:
+        return _unexpected(exc)
+
+
+@server.tool()
+def draw_topology(project_id: str) -> str:
+    """Draw a project's nodes and links as a Mermaid diagram."""
+    try:
+        client = _get_client()
+        return render_mermaid(
+            client.list_nodes(project_id), client.list_links(project_id)
+        )
     except Gns3Error as exc:
         return f"Error: {exc}"
     except _MALFORMED_RESPONSE_ERRORS as exc:
