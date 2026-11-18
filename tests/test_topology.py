@@ -33,3 +33,14 @@ def test_mermaid_isolated_node():
     diagram = render_mermaid(nodes, links)
 
     assert '["R3"]' in diagram
+
+
+def test_mermaid_label_escapes_mermaid_syntax():
+    nodes = [node("a1b2", 'R1 ] #"x"\nline2')]
+
+    diagram = render_mermaid(nodes, [])
+
+    assert diagram == (
+        "graph TD\n"
+        '    n0["R1 &rsqb; &num;&quot;x&quot; line2"]'
+    )

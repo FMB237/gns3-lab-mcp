@@ -4,10 +4,25 @@ from .models import LinkInfo, NodeInfo
 
 EMPTY_TOPOLOGY = "Empty topology — add nodes first."
 
+# Characters that would end the quoted label or its node shape early, start a
+# Mermaid entity reference, or split one node over several lines.
+_LABEL_ESCAPES = {
+    '"': "&quot;",
+    "]": "&rsqb;",
+    "#": "&num;",
+    "\r": " ",
+    "\n": " ",
+}
+
 
 def _label(name: str) -> str:
-    """Escape a node name for a Mermaid quoted label."""
-    return name.replace('"', "&quot;")
+    """Escape a node name for a Mermaid quoted label.
+
+    Replacing each Mermaid-corrupting character with an HTML character
+    reference (or a space, for newlines) keeps the name readable while the
+    diagram stays parseable.
+    """
+    return "".join(_LABEL_ESCAPES.get(char, char) for char in name)
 
 
 def render_mermaid(nodes: list[NodeInfo], links: list[LinkInfo]) -> str:
