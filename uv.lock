@@ -380,7 +380,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gns3-mcp"
+name = "gns3-lab-mcp"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

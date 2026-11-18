@@ -17,7 +17,7 @@ BASE_URL = "http://localhost:3080"
 # Built on first tool call so tests (and main) can replace it.
 _client: Gns3Client | None = None
 
-server = FastMCP("gns3-mcp")
+server = FastMCP("gns3-lab-mcp")
 
 # Raised when a GNS3 response does not have the shape the client expects.
 _MALFORMED_RESPONSE_ERRORS = (
@@ -56,7 +56,7 @@ def _unexpected(exc: Exception) -> str:
 
 @server.tool()
 def ping() -> str:
-    """Check that the gns3-mcp server is alive."""
+    """Check that the gns3-lab-mcp server is alive."""
     return "pong"
 
 

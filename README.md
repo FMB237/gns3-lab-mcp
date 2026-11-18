@@ -1,4 +1,4 @@
-# gns3-mcp
+# gns3-lab-mcp
 
 An MCP server that lets an AI agent build real network labs in
 [GNS3](https://www.gns3.com/): create a project, add routers, switches, and
@@ -8,6 +8,9 @@ the GNS3 controller's REST API through
 [`gns3fy`](https://github.com/davidban77/gns3fy), turns every response into
 clean JSON (or a friendly `Error: ...` string), and ships an
 [agent skill](SKILL.md) that teaches the complete lab-design workflow.
+
+The distribution is published on PyPI as **`gns3-lab-mcp`**; the import
+package is `gns3_mcp`.
 
 <!-- Demo placeholder: record a session building the two-router OSPF lab from
      SKILL.md and drop the GIF here. -->
@@ -32,14 +35,14 @@ graph TD
 ## Install
 
 ```bash
-uvx gns3-mcp
+uvx gns3-lab-mcp
 ```
 
 The console script starts the MCP server on stdio. Point it at a GNS3
 controller other than the default with:
 
 ```bash
-GNS3_BASE_URL=http://192.168.1.10:3080 uvx gns3-mcp
+GNS3_BASE_URL=http://192.168.1.10:3080 uvx gns3-lab-mcp
 ```
 
 ## Client configuration
@@ -54,7 +57,7 @@ Add this to `opencode.json` (project or global):
   "mcp": {
     "gns3": {
       "type": "local",
-      "command": ["uvx", "gns3-mcp"],
+      "command": ["uvx", "gns3-lab-mcp"],
       "enabled": true,
       "environment": {
         "GNS3_BASE_URL": "http://localhost:3080"
@@ -73,7 +76,7 @@ Add this to `.mcp.json` in the project root, or use `claude mcp add`:
   "mcpServers": {
     "gns3": {
       "command": "uvx",
-      "args": ["gns3-mcp"],
+      "args": ["gns3-lab-mcp"],
       "env": {
         "GNS3_BASE_URL": "http://localhost:3080"
       }

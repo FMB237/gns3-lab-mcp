@@ -9,7 +9,7 @@ Use this skill when the user wants to create, populate, cable, start, or inspect
 a GNS3 network lab: practice topologies, protocol labs (OSPF, BGP, VLANs,
 routing), CCNA/CCNP-style scenarios, or a diagram of an existing project.
 
-The `gns3-mcp` server exposes GNS3 through thirteen MCP tools. It creates and
+The `gns3-lab-mcp` server exposes GNS3 through thirteen MCP tools. It creates and
 wires the lab; device configuration (IP addressing, routing protocols) happens
 on the devices' consoles, normally in the GNS3 GUI.
 
@@ -18,7 +18,7 @@ on the devices' consoles, normally in the GNS3 GUI.
 - A running GNS3 controller reachable over HTTP (GNS3 2.2 or newer).
 - Node templates whose images are installed on that controller. A template
   with a missing image can be listed and added, but its node will not start.
-- `gns3-mcp` registered with your MCP client (see the project README).
+- `gns3-lab-mcp` registered with your MCP client (see the project README).
 - The controller URL comes from `GNS3_BASE_URL`, default
   `http://localhost:3080`.
 

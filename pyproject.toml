@@ -1,5 +1,5 @@
 [project]
-name = "gns3-mcp"
+name = "gns3-lab-mcp"
 version = "0.1.0"
 description = "MCP server that lets AI agents create, wire, start, and inspect GNS3 network labs"
 requires-python = ">=3.11"
@@ -16,7 +16,7 @@ dev = [
 ]
 
 [project.scripts]
-gns3-mcp = "gns3_mcp.server:main"
+gns3-lab-mcp = "gns3_mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]
