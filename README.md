@@ -9,8 +9,8 @@ the GNS3 controller's REST API through
 clean JSON (or a friendly `Error: ...` string), and ships an
 [agent skill](SKILL.md) that teaches the complete lab-design workflow.
 
-The distribution is published on PyPI as **`gns3-lab-mcp`**; the import
-package is `gns3_mcp`.
+The distribution is named **`gns3-lab-mcp`** on PyPI (not yet published —
+install from source below); the import package is `gns3_mcp`.
 
 <!-- Demo placeholder: record a session building the two-router OSPF lab from
      SKILL.md and drop the GIF here. -->
