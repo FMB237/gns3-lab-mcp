@@ -1,5 +1,8 @@
 """Tests for the MCP tool surface over the GNS3 client."""
 
+import json
+from unittest.mock import MagicMock
+
 import pytest
 import requests
 from mcp.client import Client
@@ -114,10 +117,157 @@ async def test_list_projects_returns_json(mcp_client, connector):
     async with mcp_client as session:
         result = await session.call_tool("list_projects", {})
 
-        assert '"name": "ospf-lab"' in result.content[0].text
+    assert '"name": "ospf-lab"' in result.content[0].text
 
-        # A malformed payload must come back as text, not escape as a KeyError.
-        connector.get.return_value = [{"project_id": "p1"}]
+
+@pytest.mark.asyncio
+async def test_list_projects_malformed_payload(mcp_client, connector):
+    # A malformed payload must come back as text, not escape as a KeyError.
+    connector.get.return_value = [{"project_id": "p1"}]
+
+    async with mcp_client as session:
         result = await session.call_tool("list_projects", {})
 
     assert result.content[0].text.startswith("Error: unexpected response")
+    assert "localhost:3080" in result.content[0].text
+
+
+TOOL_NAMES = {
+    "ping",
+    "gns3_version",
+    "list_projects",
+    "create_project",
+    "open_project",
+    "list_templates",
+    "list_nodes",
+    "add_node",
+    "start_node",
+    "stop_node",
+    "add_link",
+    "list_links",
+    "draw_topology",
+}
+
+
+@pytest.mark.asyncio
+async def test_tool_names_are_stable(mcp_client):
+    async with mcp_client as session:
+        result = await session.list_tools()
+
+    assert {tool.name for tool in result.tools} == TOOL_NAMES
+
+
+PROJECT = {"project_id": "p1", "name": "ospf-lab", "status": "opened"}
+NODE = {"node_id": "n1", "name": "R1", "status": "started", "node_type": "iou"}
+LINK = {
+    "link_id": "l1",
+    "nodes": [
+        {"node_id": "n1", "adapter_number": 0, "port_number": 0},
+        {"node_id": "n2", "adapter_number": 0, "port_number": 0},
+    ],
+}
+
+
+def _configure_success(connector):
+    """Give the fake connector a healthy response for every tool."""
+    responses = {
+        "version": {"version": "2.2.44", "local": True},
+        "projects": [PROJECT],
+        "project": PROJECT,
+        "create_project": PROJECT,
+        "templates": [
+            {"template_id": "t1", "name": "Alpine", "category": "guest"}
+        ],
+        "nodes": [NODE],
+        "links": [LINK],
+    }
+    connector.get.side_effect = lambda key, **kwargs: responses[key]
+
+    def http_call(method, url, **kwargs):
+        response = MagicMock()
+        if url.endswith("/links"):
+            response.json.return_value = LINK
+        else:
+            response.json.return_value = NODE
+        return response
+
+    connector.http_call.side_effect = http_call
+
+
+# (tool, arguments, predicate over the decoded JSON response)
+SUCCESS_CASES = [
+    ("gns3_version", {}, lambda data: data["version"] == "2.2.44"),
+    (
+        "list_projects",
+        {},
+        lambda data: isinstance(data, list) and data[0]["name"] == "ospf-lab",
+    ),
+    ("create_project", {"name": "ospf-lab"}, lambda data: data["project_id"] == "p1"),
+    (
+        "open_project",
+        {"project_id": "p1"},
+        lambda data: data == {"project_id": "p1", "status": "opened"},
+    ),
+    (
+        "list_templates",
+        {},
+        lambda data: data[0]
+        == {"template_id": "t1", "name": "Alpine", "category": "guest"},
+    ),
+    ("list_nodes", {"project_id": "p1"}, lambda data: data[0]["node_id"] == "n1"),
+    (
+        "add_node",
+        {"project_id": "p1", "template_id": "t1", "name": "R1"},
+        lambda data: data
+        == {"node_id": "n1", "name": "R1", "status": "started", "node_type": "iou"},
+    ),
+    (
+        "start_node",
+        {"project_id": "p1", "node_id": "n1"},
+        lambda data: data
+        == {"project_id": "p1", "node_id": "n1", "status": "started"},
+    ),
+    (
+        "stop_node",
+        {"project_id": "p1", "node_id": "n1"},
+        lambda data: data
+        == {"project_id": "p1", "node_id": "n1", "status": "stopped"},
+    ),
+    (
+        "add_link",
+        {
+            "project_id": "p1",
+            "node_a_id": "n1",
+            "adapter_a": 0,
+            "port_a": 0,
+            "node_b_id": "n2",
+            "adapter_b": 0,
+            "port_b": 0,
+        },
+        lambda data: data == {"link_id": "l1", "node_ids": ["n1", "n2"]},
+    ),
+    (
+        "list_links",
+        {"project_id": "p1"},
+        lambda data: data[0]["node_ids"] == ["n1", "n2"],
+    ),
+]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "tool, arguments, check",
+    SUCCESS_CASES,
+    ids=[case[0] for case in SUCCESS_CASES],
+)
+async def test_tool_returns_json(
+    mcp_client, connector, tool, arguments, check
+):
+    _configure_success(connector)
+
+    async with mcp_client as session:
+        result = await session.call_tool(tool, arguments)
+
+    text = result.content[0].text
+    assert not text.startswith("Error:"), text
+    assert check(json.loads(text))
