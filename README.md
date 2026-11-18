@@ -27,7 +27,8 @@ graph TD
 ## Requirements
 
 - GNS3 2.2 or newer, with its controller reachable over HTTP
-  (default `http://localhost:3080`).
+  (default `http://localhost:3080`). `GNS3_BASE_URL` may include or omit a
+  trailing `/v2`.
 - Node templates with their images installed on that controller — the server
   can list and add nodes, but it cannot install images.
 - No local Python install is needed: `uvx` fetches and runs the package.
@@ -90,6 +91,13 @@ Add this to `.mcp.json` in the project root, or use `claude mcp add`:
 Every tool returns text. Mutating tools return the created or changed object as
 indented JSON; failures come back as a string starting with `Error:` rather
 than raising.
+
+Error handling is deliberately split: failures to reach the controller say
+`cannot reach GNS3 server at <url>` (with the `is gns3server running?` hint on
+`gns3_version`), a request that hangs for 30 seconds says `timed out contacting
+GNS3 server at <url>`, and a controller that answers with an HTTP error returns
+GNS3's own message — for example `node name already used in this project`,
+without the status-code prefix gns3fy adds.
 
 | Tool | Arguments | Returns |
 | --- | --- | --- |

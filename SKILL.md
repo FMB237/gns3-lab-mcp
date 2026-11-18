@@ -182,10 +182,15 @@ A good lab hand-off contains:
 | Response | Meaning | Next step |
 | --- | --- | --- |
 | `Error: cannot reach GNS3 server at ... is gns3server running?` | Controller down or wrong URL | Ask the user to start GNS3 or set `GNS3_BASE_URL` |
+| `Error: timed out contacting GNS3 server at ...` | Host unreachable or not a GNS3 controller; every request has a 30 s timeout | Check `GNS3_BASE_URL` (a trailing `/v2` is accepted) and whether the host answers at all |
 | `Error: node name already used in this project` | Duplicate `name` | Pick another name (`R3`, `SW2`, ...) |
 | `Error: ... image ...` on `start_node` | Template image missing | Ask the user to install the image for that template |
 | `Error: ... port ...` on `add_link` | Port already in use or out of range | Try the next port number; check the template's port count |
 | `Error: unexpected response from GNS3 server` | Version/shape mismatch | Report the raw message; do not retry unchanged |
+
+Any other `Error: <message>` whose text reads like GNS3's own wording is the
+controller rejecting the call (duplicate name, busy port, missing image); quote
+it to the user rather than retrying.
 
 ## Scope
 
