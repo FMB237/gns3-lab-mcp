@@ -1,6 +1,7 @@
 """Tests for the MCP tool surface over the GNS3 client."""
 
 import pytest
+import requests
 from mcp.client import Client
 
 from gns3_mcp import gns3_client as gc
@@ -47,6 +48,34 @@ async def test_add_node_duplicate(mcp_client, connector):
         )
 
     assert result.content[0].text == "Error: node name already used in this project"
+
+
+@pytest.mark.asyncio
+async def test_add_node_duplicate_http_error(mcp_client, connector):
+    # The real duplicate-name failure arrives as an HTTPError from gns3fy, not a
+    # pre-wrapped Gns3Error; this pins the end-to-end path.
+    connector.http_call.side_effect = requests.HTTPError(
+        "409: node name already used in this project"
+    )
+
+    async with mcp_client as session:
+        result = await session.call_tool(
+            "add_node", {"project_id": "p1", "template_id": "t1", "name": "R1"}
+        )
+
+    assert result.content[0].text == "Error: node name already used in this project"
+
+
+@pytest.mark.asyncio
+async def test_gns3_version_http_error_detail(mcp_client, connector):
+    # A reachable server that rejects the call is not a "server down" story.
+    connector.get.side_effect = requests.HTTPError("401: Unauthorized")
+
+    async with mcp_client as session:
+        result = await session.call_tool("gns3_version", {})
+
+    assert result.content[0].text == "Error: Unauthorized"
+    assert "gns3server running?" not in result.content[0].text
 
 
 @pytest.mark.asyncio

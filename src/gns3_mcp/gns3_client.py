@@ -1,12 +1,42 @@
 """Thin wrapper around gns3fy that normalises results and errors."""
 
+import re
+
+import requests
 from gns3fy import Gns3Connector
 
 from .models import LinkInfo, NodeInfo, ProjectInfo, TemplateInfo
 
+DEFAULT_BASE_URL = "http://localhost:3080"
+
+# gns3fy prefixes server-side HTTP errors with the status code ("409: message").
+_HTTP_STATUS_PREFIX = re.compile(r"^\d{3}:\s*")
+
 
 class Gns3Error(Exception):
     """Raised when a call to the GNS3 server fails."""
+
+
+class Gns3TransportError(Gns3Error):
+    """Raised when the GNS3 server cannot be reached at all."""
+
+
+class Gns3TimeoutError(Gns3Error):
+    """Raised when the GNS3 server does not answer within the timeout."""
+
+
+def _http_error_detail(exc: requests.HTTPError) -> str:
+    """Return the GNS3 server's own message for an HTTP error."""
+    message = str(exc).strip()
+    response = getattr(exc, "response", None)
+    if response is not None:
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict) and body.get("message"):
+            message = str(body["message"])
+    return _HTTP_STATUS_PREFIX.sub("", message)
 
 
 class Gns3Client:
@@ -179,12 +209,20 @@ class Gns3Client:
         ]
 
     def _call(self, operation, *args, **kwargs):
-        """Run a gns3fy operation, turning transport failures into Gns3Error."""
+        """Run a gns3fy operation, turning failures into Gns3Error."""
         try:
             return operation(*args, **kwargs)
         except Gns3Error:
             raise
-        except Exception as exc:  # requests errors, timeouts, refused sockets, ...
-            raise Gns3Error(
-                f"cannot reach GNS3 server at {self.base_url}: {exc}"
+        except (requests.exceptions.Timeout, TimeoutError) as exc:
+            raise Gns3TimeoutError(
+                f"timed out contacting GNS3 server at {self.base_url}"
+            ) from exc
+        except requests.exceptions.HTTPError as exc:
+            # The server answered, so surface its own message rather than
+            # pretending the controller is unreachable.
+            raise Gns3Error(_http_error_detail(exc)) from exc
+        except Exception as exc:  # refused sockets, DNS failures, ...
+            raise Gns3TransportError(
+                f"cannot reach GNS3 server at {self.base_url}"
             ) from exc

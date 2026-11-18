@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+import requests
 
 from gns3_mcp import gns3_client as gc
 
@@ -214,6 +215,42 @@ def test_unreachable_server(client, connector):
     connector.get.side_effect = ConnectionError("refused")
     with pytest.raises(gc.Gns3Error, match="localhost:3080"):
         client.version()
+
+
+def test_http_error_surfaces_gns3_detail(client, connector):
+    # gns3fy formats server-side errors as "status: message"; the status code is
+    # server bookkeeping, not something the user needs echoed back to them.
+    connector.http_call.side_effect = requests.HTTPError(
+        "409: node name already used in this project"
+    )
+
+    with pytest.raises(gc.Gns3Error) as excinfo:
+        client.add_node("p1", "t1", "R1")
+
+    assert str(excinfo.value) == "node name already used in this project"
+
+
+def test_http_error_detail_from_response_body(client, connector):
+    response = requests.Response()
+    response.status_code = 500
+    response.json = MagicMock(return_value={"status": 500, "message": "boom"})
+    connector.get.side_effect = requests.HTTPError("500 Server Error", response=response)
+
+    with pytest.raises(gc.Gns3Error) as excinfo:
+        client.version()
+
+    assert str(excinfo.value) == "boom"
+
+
+def test_unreachable_server_has_no_http_detail(client, connector):
+    connector.get.side_effect = requests.ConnectionError("refused")
+
+    with pytest.raises(gc.Gns3TransportError) as excinfo:
+        client.version()
+
+    assert str(excinfo.value) == (
+        "cannot reach GNS3 server at http://localhost:3080"
+    )
 
 
 def test_connector_initialised_with_base_url(monkeypatch, connector):

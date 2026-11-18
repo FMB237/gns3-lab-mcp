@@ -9,10 +9,15 @@ try:  # mcp 2.x renamed FastMCP to MCPServer
 except ImportError:  # mcp 1.x
     from mcp.server.fastmcp import FastMCP
 
-from .gns3_client import Gns3Client, Gns3Error
+from .gns3_client import (
+    DEFAULT_BASE_URL,
+    Gns3Client,
+    Gns3Error,
+    Gns3TransportError,
+)
 from .topology import render_mermaid
 
-BASE_URL = "http://localhost:3080"
+BASE_URL = DEFAULT_BASE_URL
 
 # Built on first tool call so tests (and main) can replace it.
 _client: Gns3Client | None = None
@@ -65,13 +70,15 @@ def gns3_version() -> str:
     """Return the GNS3 server's version information."""
     try:
         return _json(_get_client().version())
-    except Gns3Error:
-        # Version is the first call a user makes; almost always this means the
-        # controller is not running.
-        return (
-            f"Error: cannot reach GNS3 server at {BASE_URL} "
-            "— is gns3server running?"
-        )
+    except Gns3Error as exc:
+        # Only a genuine transport failure hints that gns3server may be down; an
+        # HTTP error means the server answered and its message is the useful bit.
+        message = f"Error: {exc}"
+        if isinstance(exc, Gns3TransportError):
+            # Version is the first call a user makes; almost always this means
+            # the controller is not running.
+            message += " — is gns3server running?"
+        return message
     except _MALFORMED_RESPONSE_ERRORS as exc:
         return _unexpected(exc)
 
@@ -228,7 +235,7 @@ def draw_topology(project_id: str) -> str:
 def main() -> None:
     """Run the server over stdio, reading the GNS3 base URL from the environment."""
     global BASE_URL, _client
-    BASE_URL = os.environ.get("GNS3_BASE_URL", "http://localhost:3080")
+    BASE_URL = os.environ.get("GNS3_BASE_URL", DEFAULT_BASE_URL)
     _client = None
     server.run()
 
