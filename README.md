@@ -9,13 +9,14 @@ the GNS3 controller's REST API through
 clean JSON (or a friendly `Error: ...` string), and ships an
 [agent skill](SKILL.md) that teaches the complete lab-design workflow.
 
-The distribution is named **`gns3-lab-mcp`** on PyPI (not yet published —
-install from source below); the import package is `gns3_mcp`.
+The distribution is named **`gns3-lab-mcp`** (PyPI publication pending —
+install from GitHub below); the import package is `gns3_mcp`.
 
-<!-- Demo placeholder: record a session building the two-router OSPF lab from
-     SKILL.md and drop the GIF here. -->
-> **Demo:** _GIF placeholder — an agent creating the two-router OSPF lab from
-> [SKILL.md](SKILL.md), then rendering the diagram below._
+![An agent building a two-router OSPF lab with gns3-lab-mcp](docs/assets/demo.gif)
+
+> **Demo placeholder:** a full recording is on the way — this frame previews the
+> workflow from [SKILL.md](SKILL.md): create the project, add `R1` and `R2`,
+> cable them, start them, and render the diagram below.
 
 ```mermaid
 graph TD
@@ -31,22 +32,38 @@ graph TD
   trailing `/v2`.
 - Node templates with their images installed on that controller — the server
   can list and add nodes, but it cannot install images.
-- No local Python install is needed: `uvx` fetches and runs the package.
+- No system Python setup is needed: `uv` builds and runs the server in an
+  isolated environment.
 
 ## Install
 
+Until the package is published on PyPI, install it straight from GitHub.
+`uv` builds it in an isolated environment and puts the `gns3-lab-mcp` console
+script on your `PATH`:
+
 ```bash
-uvx gns3-lab-mcp
+uv tool install --from git+https://github.com/FMB237/gns3-lab-mcp gns3-lab-mcp
 ```
 
 The console script starts the MCP server on stdio. Point it at a GNS3
 controller other than the default with:
 
 ```bash
-GNS3_BASE_URL=http://192.168.1.10:3080 uvx gns3-lab-mcp
+GNS3_BASE_URL=http://192.168.1.10:3080 gns3-lab-mcp
+```
+
+Once the package is published, the shorter `uvx gns3-lab-mcp` works the same
+way without a persistent install. To upgrade after pulling new commits:
+
+```bash
+uv tool install --force --from git+https://github.com/FMB237/gns3-lab-mcp gns3-lab-mcp
 ```
 
 ## Client configuration
+
+Both examples assume you ran the `uv tool install` above so `gns3-lab-mcp` is
+on your `PATH`; once the package is published you can swap it for
+`uvx gns3-lab-mcp` in either snippet.
 
 ### OpenCode
 
@@ -58,7 +75,7 @@ Add this to `opencode.json` (project or global):
   "mcp": {
     "gns3": {
       "type": "local",
-      "command": ["uvx", "gns3-lab-mcp"],
+      "command": ["gns3-lab-mcp"],
       "enabled": true,
       "environment": {
         "GNS3_BASE_URL": "http://localhost:3080"
@@ -76,8 +93,7 @@ Add this to `.mcp.json` in the project root, or use `claude mcp add`:
 {
   "mcpServers": {
     "gns3": {
-      "command": "uvx",
-      "args": ["gns3-lab-mcp"],
+      "command": "gns3-lab-mcp",
       "env": {
         "GNS3_BASE_URL": "http://localhost:3080"
       }
