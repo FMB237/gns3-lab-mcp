@@ -126,6 +126,12 @@ def test_list_nodes(client, connector):
 
 
 def test_add_node(client, connector):
+    connector.get.return_value = {
+        "template_id": "t1",
+        "name": "QEMU router",
+        "template_type": "qemu",
+        "compute_id": "local",
+    }
     response = MagicMock()
     response.json.return_value = {
         "node_id": "n3",
@@ -140,11 +146,42 @@ def test_add_node(client, connector):
     assert node == gc.NodeInfo(
         node_id="n3", name="R2", status="stopped", node_type="qemu"
     )
+    connector.get.assert_called_once_with("template", template_id="t1")
     connector.http_call.assert_called_once_with(
         "post",
-        "http://localhost:3080/v2/projects/p1/templates/t1",
-        json_data={"name": "R2", "x": 120, "y": 240},
+        "http://localhost:3080/v2/projects/p1/nodes",
+        json_data={
+            "name": "R2",
+            "node_type": "qemu",
+            "compute_id": "local",
+            "template_id": "t1",
+            "x": 120,
+            "y": 240,
+        },
     )
+
+
+def test_add_node_builtin_template_falls_back_to_local_compute(client, connector):
+    # Builtin templates report compute_id: null; GNS3 expects "local" there.
+    connector.get.return_value = {
+        "template_id": "t1",
+        "template_type": "vpcs",
+        "compute_id": None,
+    }
+    response = MagicMock()
+    response.json.return_value = {
+        "node_id": "n4",
+        "name": "PC1",
+        "status": "stopped",
+        "node_type": "vpcs",
+    }
+    connector.http_call.return_value = response
+
+    client.add_node("p1", "t1", "PC1")
+
+    payload = connector.http_call.call_args.kwargs["json_data"]
+    assert payload["compute_id"] == "local"
+    assert payload["node_type"] == "vpcs"
 
 
 def test_start_node(client, connector):

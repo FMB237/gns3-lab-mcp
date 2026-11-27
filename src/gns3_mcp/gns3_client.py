@@ -150,15 +150,23 @@ class Gns3Client:
         y: int = 0,
     ) -> NodeInfo:
         """Create a node from a template and return it."""
-        # The connector has no named create-node helper; gns3fy's Node.create()
-        # POSTs to this template endpoint. The GNS3 API accepts name/x/y on that
-        # request, so one call creates and positions the node.
+        # Nodes must be created through the project's nodes endpoint. GNS3
+        # rejects POST .../projects/{id}/templates/{tid} for builtin templates
+        # ("Compute ID None doesn't exist"), and the nodes endpoint requires the
+        # template's template_type and compute_id in the payload.
+        template = self._call(self._connector.get_template, template_id=template_id)
         response = self._call(
             self._connector.http_call,
             "post",
-            f"{self._connector.base_url}/projects/{project_id}"
-            f"/templates/{template_id}",
-            json_data={"name": name, "x": x, "y": y},
+            f"{self._connector.base_url}/projects/{project_id}/nodes",
+            json_data={
+                "name": name,
+                "node_type": template["template_type"],
+                "compute_id": template.get("compute_id") or "local",
+                "template_id": template_id,
+                "x": x,
+                "y": y,
+            },
         )
         node = response.json()
         return NodeInfo(

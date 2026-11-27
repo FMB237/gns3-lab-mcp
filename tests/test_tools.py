@@ -178,6 +178,13 @@ def _configure_success(connector):
         "templates": [
             {"template_id": "t1", "name": "Alpine", "category": "guest"}
         ],
+        "template": {
+            "template_id": "t1",
+            "name": "Alpine",
+            "category": "guest",
+            "template_type": "qemu",
+            "compute_id": "local",
+        },
         "nodes": [NODE],
         "links": [LINK],
     }
