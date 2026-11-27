@@ -1,5 +1,8 @@
 # gns3-lab-mcp
 
+[![CI](https://github.com/FMB237/gns3-lab-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/FMB237/gns3-lab-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An MCP server that lets an AI agent build real network labs in
 [GNS3](https://www.gns3.com/): create a project, add routers, switches, and
 hosts from the templates your GNS3 server already has, cable their ports
