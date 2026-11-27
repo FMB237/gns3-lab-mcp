@@ -17,9 +17,9 @@ install from GitHub below); the import package is `gns3_mcp`.
 
 ![An agent building a two-router OSPF lab with gns3-lab-mcp](docs/assets/demo.gif)
 
-> **Demo placeholder:** a full recording is on the way — this frame previews the
-> workflow from [SKILL.md](SKILL.md): create the project, add `R1` and `R2`,
-> cable them, start them, and render the diagram below.
+> Recorded live against a GNS3 2.2.61 controller: the agent creates a project,
+> adds two routers, cables them, starts them, and renders the diagram below in
+> about 15 seconds. [SKILL.md](SKILL.md) documents the full workflow.
 
 ```mermaid
 graph TD
@@ -163,6 +163,10 @@ cp SKILL.md ~/.claude/skills/gns3-lab-designer/SKILL.md
 uv sync
 uv run pytest tests/ -v
 ```
+
+The README demo GIF is a real recording: [asciinema](https://asciinema.org)
+captures a scripted MCP session against a local GNS3 controller and
+[agg](https://github.com/asciinema/agg) renders it to `docs/assets/demo.gif`.
 
 ## License
 
